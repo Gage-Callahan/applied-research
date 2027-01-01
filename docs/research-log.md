@@ -117,6 +117,18 @@ script had disabled it. The training run reproduced to four decimals.
 
 ---
 
+## 2027-01-02 — preparing the evaluation harness for real models
+
+Added an Anthropic provider, a SQLite record of every call, paired comparison and a budget
+limit. No real run has been made yet.
+
+Reading the harness with a real model in mind turned up four faults that the mocks could not
+show: the answer key was in every prompt, setup errors were scored as model failures, a correct
+price given as a JSON number could be marked wrong, and the evaluation set's digest was
+recorded but never checked. All are fixed and tested. Mock output is unchanged, byte for byte.
+
+---
+
 ## Next
 
 - 01: find out why block-bootstrap coverage stops at 88%. Shared training data between

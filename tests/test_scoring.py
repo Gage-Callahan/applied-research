@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from agent_eval.harness import assert_splits_disjoint
+from agent_eval.evalset import assert_splits_disjoint
 from agent_eval.scoring import Failure, extract_json, failure_breakdown, normalise, score_item
 
 TRUTH = {"brand": "Kestrel", "color": "moss green", "size": "L", "material": None}

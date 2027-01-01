@@ -1,18 +1,61 @@
-# Agent Evaluation Harness
+# Agent evaluation harness
 
-**Structured extraction from messy commerce listings, evaluated the way project 01 says
-you have to.**
+Structured extraction from messy product listings: six fields, a frozen answer key, and a
+record of why each answer failed.
 
-A small, deterministic harness for comparing models on a fixed task: quality, latency,
-cost, and — the part usually missing — *why each one fails*.
+## Real-model results
 
-Runs immediately with no API key. A mock provider with configurable, realistic failure
-modes stands in for real models, so the plumbing is verifiable before anyone spends a
-dollar or provisions a credential.
+**None yet.** The harness is ready to run against Claude models and no run has been made, so
+this project makes no claim about any model. Results will be written to `results/results.md`.
 
----
+```bash
+# needs ANTHROPIC_API_KEY in the environment; this spends money
+uv run --extra real python -m agent_eval.evaluate
+```
 
-## Result
+By default this sends the 120 held-out items to `claude-haiku-5-5` and `claude-sonnet-5-6`,
+and stops a model once it has cost $2. It writes `results/runs.sqlite`, `results.json` and
+`results.md`. `--split dev` runs the 30 development items. `--report-only` rebuilds the report
+from stored calls for free.
+
+## What is deterministic and what is not
+
+| Deterministic | Not deterministic |
+|---|---|
+| Scoring: every accuracy and failure figure is a string comparison with the answer key | The models' answers, which can differ between runs |
+| Bootstrap intervals, which are seeded | Latency and retries |
+| Cost: reported tokens times list price | |
+
+**No model grades another model.** There is no LLM judge, so there is no judge agreement to
+report. Scores are recomputed from stored output, so they can be checked without an API key.
+
+## What is recorded
+
+Each run stores the evaluation set's SHA-256, the prompt's hash, the settings and the prices
+used. Each call stores the model version the API reported, tokens in and out, cost, wall-clock
+latency, retries, refusal, truncation, and the raw output. The report refuses a run made on a
+different evaluation set, or one that does not cover the split exactly once.
+
+Evaluation set: `data/tasks.jsonl`, SHA-256
+`776f5d9faae8e0ae6ed6154ccaf2edbe6140f58305f33f222c271fa957afa65e`.
+
+## Faults found while preparing for real models
+
+The mocks could not expose any of these, because they passed with all four present.
+
+- **The answer key was in every prompt.** Mocks need it. A real model would have been handed
+  the answers. It now goes only to providers that declare they read it, and a test checks that.
+- **Setup errors were scored as model failures.** A wrong key would have been published as a
+  model at 0%. These now stop the run.
+- **Correct prices could be marked wrong.** Parsing the JSON number `40.50` produced `40.5`,
+  which does not match `40.50`. Decimals are now kept as written.
+- **The digest was recorded but never checked.** A changed file would have run normally. The
+  full hash is now committed and verified before any call.
+
+## Mock output
+
+This is what CI runs. **It is not a model comparison:** the mocks read the answer key and make
+mistakes at configured rates.
 
 ```
 heldout split · 120 items · set digest 776f5d9faae8e0ae
@@ -29,23 +72,12 @@ primary failure mode, share of items
   mock-large      missing_field 49%, none 30%, format_mismatch 18%, unparseable_output 2%
 ```
 
-**These are mock numbers and they are not a model comparison.** The mock reads an answer
-key embedded in the prompt; it exercises the harness, not any model's capability. Swap
-in real providers by editing `default_providers()` in
-[`src/providers.py`](src/providers.py) and rerun.
-
-What the table is for is showing what a comparison ought to contain. Note that
-`mock-small` is 7× faster than `mock-large` for 40% of the exact-match rate — that
-tradeoff is invisible in an accuracy-only report, and it is usually the decision that
-actually gets made.
-
 ---
 
 ## Four commitments
 
 **The eval set is frozen and hashed.** Every run records a SHA-256 digest of the task
-file. Change the set and the digest changes, so results from either side of the change
-cannot quietly end up in the same table. Eval sets drift — items get fixed, ambiguous
+file, and stops if it is not the committed one. Eval sets drift — items get fixed, ambiguous
 ones get deleted — and each edit silently moves the baseline.
 
 **Dev and held-out splits are separated and the separation is *tested*.**
@@ -63,7 +95,7 @@ settle which is better.
 **Failures are categorised, not counted.** An aggregate of 0.73 could be a model slightly
 wrong everywhere, or one that is perfect on 90% of items and emits unparseable output on
 the rest. Those have different fixes, and the second is invisible in a single number.
-The taxonomy is in [`src/scoring.py`](src/scoring.py):
+The taxonomy is in [`agent_eval/scoring.py`](agent_eval/scoring.py):
 
 | Failure | Meaning | Usually fixed by |
 |---|---|---|
@@ -104,37 +136,12 @@ it drops each of six fields 8% of the time, so about 39% of items lose at least 
 ## Running it
 
 ```bash
-uv run python -m agent_eval.make_tasks    # regenerate the evaluation set
-uv run python -m agent_eval.harness       # run the mock providers
-uv run pytest tests/test_scoring.py
+uv run python -m agent_eval.harness                          # mocks, no key
+uv run --extra real pytest tests/test_scoring.py tests/test_real_eval.py
 ```
 
-`OpenAICompatibleProvider` is not covered by tests, and no results from a real model are
-included. It is written for OpenAI-style endpoints: Groq, Google AI Studio, or a local model
-through Ollama's OpenAI-compatible endpoint. `OpenAICompatibleProvider` handles all
-three — point `base_url` at the right host and set the key env var.
+One test is marked `live`. It makes a single paid call on a development item and is skipped
+unless `ANTHROPIC_API_KEY` is set. CI has no key.
 
-```python
-OpenAICompatibleProvider(
-    model="llama-3.3-70b-versatile",
-    base_url="https://api.groq.com/openai/v1",
-    api_key_env="GROQ_API_KEY",
-    pricing=Pricing(input_per_mtok=0.59, output_per_mtok=0.79),
-)
-```
-
-Check current pricing before quoting a cost.
-
----
-
-## What I'd build next
-
-- **Retry policy as an evaluated variable.** One retry on unparseable output is nearly
-  free and probably removes most of that category. Measure it rather than assuming it.
-- **An LLM judge as a *second* grader**, scored against the deterministic one, to report
-  where and how far a judge diverges from ground truth.
-- **Per-field difficulty.** Aggregate accuracy hides that `material` is much harder than
-  `brand`. Field-level breakdowns direct effort.
-- **Adversarial slice.** Listings with two brand names, prices in two currencies,
-  contradictory sizes. Held-out performance on the easy distribution predicts very little
-  about the tail.
+`OpenAICompatibleProvider` covers other endpoints with the same interface. It is tested against
+canned responses only and has not been used with a real service.

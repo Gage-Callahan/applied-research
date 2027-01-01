@@ -2,8 +2,8 @@
 
 check:
 	uv run ruff check .
-	uv run --extra transformer mypy
-	uv run --extra transformer pytest
+	uv run --extra transformer --extra real mypy
+	uv run --extra transformer --extra real pytest
 
 results:
 	uv run python -m leakage_audit.experiment

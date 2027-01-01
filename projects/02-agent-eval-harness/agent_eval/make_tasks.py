@@ -19,7 +19,7 @@ import json
 import random
 from pathlib import Path
 
-PROJECT = Path(__file__).resolve().parents[1]
+from .evalset import PROJECT
 
 BRANDS = ["Aerolite", "Northvale", "Kestrel", "BluePine", "Harrow & Co", "Vantage",
           "Selkie", "Ironwood", "Marlow", "Thornbury"]

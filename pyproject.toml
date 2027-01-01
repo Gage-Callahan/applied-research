@@ -19,6 +19,8 @@ dependencies = [
 [project.optional-dependencies]
 # Only project 03 needs torch.
 transformer = ["torch==2.16.0"]
+# Calling a real model in project 02.
+real = ["anthropic==2.25.0"]
 
 [dependency-groups]
 dev = ["mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
@@ -47,6 +49,7 @@ packages = [
 testpaths = ["tests"]
 addopts = "--strict-markers"
 xfail_strict = true
+markers = ["live: calls a paid API; skipped unless ANTHROPIC_API_KEY is set"]
 
 [tool.ruff]
 line-length = 100

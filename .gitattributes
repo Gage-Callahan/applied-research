@@ -1,0 +1,3 @@
+# Hashed byte for byte. Line-ending conversion on Windows would change the digest.
+projects/02-agent-eval-harness/data/* -text
+*.sqlite binary

@@ -11,6 +11,9 @@ strictly better: it is reproducible, free, and auditable line by line.
 model that is slightly wrong everywhere, or one that is perfect on 90% of items and
 returns unparseable output on the rest. Those need different fixes, and the second one is
 invisible in a single number.
+
+Nothing in this module calls a model. Every accuracy and failure figure the harness reports is
+computed here, from the stored output text and the frozen answer key.
 """
 
 from __future__ import annotations
@@ -39,6 +42,8 @@ class ItemScore:
     field_accuracy: float
     failures: list[Failure] = field(default_factory=list)
     parsed: dict | None = None
+    # Outcome of every field. NONE means correct.
+    fields: dict[str, Failure] = field(default_factory=dict)
 
     @property
     def primary_failure(self) -> Failure:
@@ -47,6 +52,12 @@ class ItemScore:
 
 _JSON_BLOCK = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
 _BARE_OBJECT = re.compile(r"\{.*\}", re.S)
+
+
+def _loads(text: str) -> object:
+    # Keep decimals as written. Parsing 40.50 to a float yields 40.5, so a correct price given
+    # as a JSON number would be scored as a mismatch the model never made.
+    return json.loads(text, parse_float=str)
 
 
 def extract_json(text: str) -> dict | None:
@@ -58,7 +69,7 @@ def extract_json(text: str) -> dict | None:
     """
     for candidate in (text, *(m.group(1) for m in _JSON_BLOCK.finditer(text))):
         try:
-            value = json.loads(candidate.strip())
+            value = _loads(candidate.strip())
             if isinstance(value, dict):
                 return value
         except (json.JSONDecodeError, AttributeError):
@@ -66,7 +77,7 @@ def extract_json(text: str) -> dict | None:
     m = _BARE_OBJECT.search(text)
     if m:
         try:
-            value = json.loads(m.group(0))
+            value = _loads(m.group(0))
             return value if isinstance(value, dict) else None
         except json.JSONDecodeError:
             return None
@@ -91,55 +102,49 @@ NULLISH = {"", "none", "null", "n/a", "na", "unknown", "not specified", "-"}
 
 def score_item(item_id: str, raw_output: str, truth: dict, error: str | None = None) -> ItemScore:
     if error:
-        return ItemScore(item_id, False, 0.0, [Failure.PROVIDER_ERROR])
+        return _all_fields(item_id, truth, Failure.PROVIDER_ERROR)
 
     parsed = extract_json(raw_output)
     if parsed is None:
-        return ItemScore(item_id, False, 0.0, [Failure.UNPARSEABLE])
+        return _all_fields(item_id, truth, Failure.UNPARSEABLE)
 
-    failures: list[Failure] = []
-    correct = 0
+    fields = {key: _score_field(key, expected, parsed) for key, expected in truth.items()}
+    failures: list[Failure] = [f for f in fields.values() if f is not Failure.NONE]
+    accuracy = (len(truth) - len(failures)) / len(truth) if truth else 0.0
 
-    for key, expected in truth.items():
-        # An absent field is correctly represented either by omitting the key or by a
-        # null-ish value. Treating omission as an error here was a real bug in the first
-        # version of this file: it made "missing_field" the dominant failure mode for
-        # every model and buried the differences that actually mattered.
-        expected_absent = expected is None or normalise(expected) in NULLISH
-        if key not in parsed:
-            if expected_absent:
-                correct += 1
-            else:
-                failures.append(Failure.MISSING_FIELD)
-            continue
-
-        got, want = normalise(parsed[key]), normalise(expected)
-        if expected_absent:
-            if got in NULLISH:
-                correct += 1
-            else:
-                failures.append(Failure.HALLUCINATED_VALUE)
-            continue
-
-        if got == want:
-            correct += 1
-        elif got in NULLISH and want not in NULLISH:
-            failures.append(Failure.MISSING_FIELD)
-        elif want in got or got in want:
-            failures.append(Failure.FORMAT_MISMATCH)
-        elif got and want and got[0] == want[0] and abs(len(got) - len(want)) <= 3:
-            failures.append(Failure.WRONG_VALUE)
-        else:
-            failures.append(Failure.HALLUCINATED_VALUE)
-
-    accuracy = correct / len(truth) if truth else 0.0
     # Order matters: the taxonomy reports the most actionable failure first.
     priority = [
         Failure.UNPARSEABLE, Failure.MISSING_FIELD,
         Failure.HALLUCINATED_VALUE, Failure.WRONG_VALUE, Failure.FORMAT_MISMATCH,
     ]
-    failures.sort(key=lambda f: priority.index(f) if f in priority else 99)
-    return ItemScore(item_id, accuracy == 1.0, accuracy, failures, parsed)
+    failures.sort(key=priority.index)
+    return ItemScore(item_id, accuracy == 1.0, accuracy, failures, parsed, fields)
+
+
+def _all_fields(item_id: str, truth: dict, failure: Failure) -> ItemScore:
+    return ItemScore(item_id, False, 0.0, [failure], None, dict.fromkeys(truth, failure))
+
+
+def _score_field(key: str, expected: object, parsed: dict) -> Failure:
+    # An absent field is correctly represented either by omitting the key or by a
+    # null-ish value. Treating omission as an error here was a real bug in the first
+    # version of this file: it penalised correct behaviour.
+    expected_absent = expected is None or normalise(expected) in NULLISH
+    if key not in parsed:
+        return Failure.NONE if expected_absent else Failure.MISSING_FIELD
+
+    got, want = normalise(parsed[key]), normalise(expected)
+    if expected_absent:
+        return Failure.NONE if got in NULLISH else Failure.HALLUCINATED_VALUE
+    if got == want:
+        return Failure.NONE
+    if got in NULLISH:
+        return Failure.MISSING_FIELD
+    if want in got or got in want:
+        return Failure.FORMAT_MISMATCH
+    if got and want and got[0] == want[0] and abs(len(got) - len(want)) <= 3:
+        return Failure.WRONG_VALUE
+    return Failure.HALLUCINATED_VALUE
 
 
 def failure_breakdown(scores: list[ItemScore]) -> dict[str, float]:
