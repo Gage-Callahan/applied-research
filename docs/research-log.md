@@ -82,10 +82,45 @@ run before believing the eyeball.
 
 ---
 
+## 2027-01-01 — audit of this repo
+
+Reran everything from a clean install. The entries above are left as written; where they
+disagree with this one, this one is right.
+
+**The published leakage table did not reproduce.** Dependencies were unpinned, and current
+versions gave 3.97 where the page said 4.05. Versions are now locked, and a test compares the
+README with a fresh run.
+
+**Four faults in the experiment, all fixed:**
+
+1. P&L used simple returns. The process is zero-mean in log returns, so "true Sharpe is zero"
+   did not hold exactly for a position with a long bias. Now scored in log returns.
+2. The last 24 rows had no forward return and were scored as zero. Now computed before
+   trimming.
+3. Shuffled k-fold P&L was bootstrapped in fold order, so a "block" was not 24 neighbouring
+   hours. Now sorted by time first.
+4. Bootstrap blocks of one horizon covered zero in 82.5% of 200 zero-edge series. Blocks of
+   seven horizons cover it in 88.0%. Better, still short of 95%, and stated in the README.
+
+**Global scaling was never a leak here.** The model is tree-based and ignores scale.
+Predictions were identical with and without it. Removed from the experiment and the label.
+
+**Figures above that cannot be reproduced:** the 26.6 shuffled Sharpe, the purged 3.0 with
+interval [1.4, 4.7], and the 889 MB memory reading all came from first drafts that were not
+kept. They are not quoted anywhere else.
+
+**The transformer benchmark file was not script output.** Every p95 was exactly 1.15 times
+its p50 and the loss fields were empty. Replaced with real runs. On a CPU with native bf16,
+autocast is 1.56× faster, the reverse of the result above; capping the same CPU to emulation
+gives 0.31×, which agrees with it. "Fused AdamW is unavailable on CPU" was also wrong: the
+script had disabled it. The training run reproduced to four decimals.
+
+---
+
 ## Next
 
-- 01: multi-asset panel to exercise the survivorship leak, which is the one
-  cross-validation cannot fix because the contamination is in the sampling frame.
+- 01: find out why block-bootstrap coverage stops at 88%. Shared training data between
+  folds is the first suspect.
 - 02: retry policy as an evaluated variable rather than an assumption; an LLM judge as a
   *second* grader scored against the deterministic one.
 - 03: rerun the optimisation table on a GPU; the interesting question is the crossover

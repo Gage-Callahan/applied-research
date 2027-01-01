@@ -5,16 +5,15 @@ A decoder-only transformer written from matrix operations — no `nn.Transformer
 optimised with every change measured.
 
 The point is not that a small GPT can be built. Thousands of people have followed that
-tutorial. The point is the three things that come after it: **asserting the
-implementation is correct**, **measuring what each optimisation actually buys on the
-hardware you have**, and **reporting the optimisations that made it worse**.
+tutorial. The point is what comes after it: **asserting the implementation is correct**, and
+**measuring what each optimisation buys on the hardware you have**.
 
 ---
 
 ## 1. It trains
 
 3.16M parameters, 4 layers, 4 heads, 256 embedding, 128 context, char-level
-tiny-shakespeare. 1,200 steps, 8.3 minutes on 2 CPU threads.
+tiny-shakespeare. 1,200 steps, 6.8 minutes on 4 CPU threads (PyTorch 2.16.0).
 
 ![loss curve](figures/loss_curve.png)
 
@@ -33,8 +32,7 @@ is and it costs one assertion.
 **The right-hand panel is the part I'd point at.** The generalisation gap is *negative* at
 step 0, hovers around +0.03 through step 500, then climbs steadily to +0.075 and is still
 climbing when the run ends. That model is beginning to memorise. A run reported at "val
-loss 2.09" with no gap curve hides that completely, and the next person to extend the run
-would be training past the useful point without knowing.
+loss 2.09" with no gap curve hides that.
 
 Sample at 1,200 steps, temperature 0.8, top-k 40:
 
@@ -100,61 +98,44 @@ sequence length is close to meaningless.
 
 | prefix length | no cache | cached | speedup |
 |---|---|---|---|
-| 16 | 0.30 s | 0.10 s | 3.1× |
-| 64 | 0.38 s | 0.11 s | 3.4× |
-| 128 | 0.63 s | 0.11 s | 5.8× |
-| 256 | 1.05 s | 0.14 s | **7.6×** |
+| 16 | 0.20 s | 0.06 s | 3.5× |
+| 64 | 0.28 s | 0.06 s | 4.7× |
+| 128 | 0.42 s | 0.07 s | 6.2× |
+| 256 | 0.70 s | 0.07 s | 9.5× |
 
-64 generated tokens, best of 3, CPU. The cached column is nearly flat while the uncached
-column grows with the prefix — which is the asymptotic claim showing up in wall-clock
-time rather than in a comment.
+64 generated tokens, best of 3, 4 CPU threads. The cached column is nearly flat while the
+uncached column grows with the prefix.
 
 ---
 
-## 4. The optimisations, including the ones that failed
+## 4. The optimisations, on the same CPU with and without bf16 hardware
 
-**Hardware matters and is stated, because these numbers do not transfer.** 2 CPU threads,
-no CUDA, PyTorch 2.14. Batch 8, context 128, 4 layers, 256 embedding, 12 timed steps
-after 3 discarded warmup steps, median.
+4 CPU threads on an Intel Xeon with AMX and AVX512-BF16, PyTorch 2.16.0. Batch 8, context
+128, 4 layers, 256 embedding, 12 timed steps after 3 discarded, median. The last two columns
+repeat the run with oneDNN capped below bf16 (`ONEDNN_MAX_CPU_ISA=AVX512_CORE`), so bf16 is
+emulated.
 
-| Configuration | tok/s | vs baseline | p50 step |
-|---|---|---|---|
-| baseline: manual attention, fp32 | 6,565 | 1.00× | 156 ms |
-| `scaled_dot_product_attention` | 7,014 | **1.07×** | 146 ms |
-| SDPA + bf16 autocast | 2,200 | **0.34×** | 465 ms |
-| SDPA + bf16 + fused AdamW | 2,284 | 0.35× | 448 ms |
-| SDPA + bf16 + `torch.compile` | 2,311 | 0.35× | 443 ms |
+| Configuration | native bf16, tok/s | vs baseline | emulated bf16, tok/s | vs baseline |
+|---|---|---|---|---|
+| baseline: manual attention, fp32 | 10,469 | 1.00× | 10,044 | 1.00× |
+| `scaled_dot_product_attention` | 11,461 | 1.09× | 9,700 | 0.97× |
+| SDPA + bf16 autocast | 16,304 | 1.56× | 3,094 | 0.31× |
+| SDPA + bf16 + fused AdamW | 15,958 | 1.52× | 3,133 | 0.31× |
+| SDPA + bf16 + `torch.compile` | 16,891 | 1.61× | 3,596 | 0.36× |
 
-### bf16 autocast made it three times slower
+**bf16 is the whole story, and its sign depends on the hardware.** With native support it is
+1.56× faster. Emulated, on the same machine, it is 3.2× slower: autocast still inserts every
+cast, and the arithmetic is no faster. Check for support before turning it on.
 
-This is the most useful row in the table and it is a failure.
+**Nothing else here is established.** SDPA measured 1.09× in one run and 0.97× in the other,
+where nothing relevant to fp32 should have changed much. In repeated runs the bf16 row ranged
+from 1.46× to 1.93× and the fused AdamW row from 1.52× to 2.18×. With 12 steps on a shared
+machine, differences of that size are noise.
 
-Mixed precision is close to free advice — it appears in every performance guide and on
-most GPUs it is a straightforward win. On this CPU it is a **2.9× regression**. The reason
-is that bf16 is only fast where there is hardware support for it (AMX, or AVX512-BF16).
-Without that, autocast still inserts the cast operations at every boundary and then
-executes the arithmetic in emulation, so you pay the conversion overhead and get none of
-the throughput.
-
-`torch.compile` recovers almost nothing on top of it: 0.34× → 0.35×. At this model size
-the graph is small, the kernels are already the dominant cost, and there is no fusion win
-big enough to notice. Compilation also cost roughly 40 seconds of warmup that the timing
-loop correctly discards — which is itself the argument for discarding warmup, because
-including it would have shown `torch.compile` as a 10× regression.
-
-Fused AdamW is unavailable on CPU, so that row is measuring nothing but noise. It is kept
-in the table, labelled, rather than deleted — a benchmark that only lists configurations
-that worked is a benchmark whose negative results were removed.
-
-**What I take from it:** the widely-repeated optimisation list is a list of *hypotheses*
-about your hardware, not a list of improvements. Two of the four things I applied made
-this slower. On an A100 the bf16 row almost certainly inverts and becomes the largest win
-in the table — which is the point. Run the benchmark on the hardware you will deploy on,
-or you are optimising someone else's machine.
+An earlier version of this page reported a single table from a different CPU, and a result
+file that the benchmark script had not written. Both have been replaced.
 
 ### Three ways to get these numbers wrong
-
-All three were in the first version of `bench.py`:
 
 - **Not discarding warmup.** The first iterations include allocator warmup, autotuning,
   and the whole `torch.compile` graph build. Including them makes compile look
@@ -166,17 +147,14 @@ All three were in the first version of `bench.py`:
   reports your worst outliers; the median reports the machine. Both p50 and p95 are in
   the JSON.
 
-### Peak memory is reported as NaN on CPU, deliberately
+### Peak memory is reported as null on CPU, deliberately
 
 On CUDA, `max_memory_allocated` is resettable and gives a clean per-configuration number.
 On CPU the cheap equivalent is max RSS, which is **monotonic over the process lifetime** —
-so every row after the first would report the high-water mark of all preceding rows. My
-first run did exactly that and printed an identical 889 MB for four different
-configurations, which is a tell that the instrument is broken rather than that the
-configurations use identical memory.
+so every row after the first would report the high-water mark of all preceding rows.
 
 Reporting a number you know to be meaningless is worse than reporting no number, so it
-returns NaN and this paragraph explains it. Doing it properly means one subprocess per
+returns null and this paragraph explains it. Doing it properly means one subprocess per
 configuration, which is worth the complexity when memory is the question and not when
 throughput is.
 
@@ -185,29 +163,17 @@ throughput is.
 ## Running it
 
 ```bash
-pip install -r requirements.txt
-
-python -m src.train --steps 1200            # ~8 min on 2 CPU threads
-python -m src.bench --steps 12              # the optimisation table
-python -m src.decode_bench --new-tokens 64  # KV cache sweep
-python -m src.figures                       # regenerate both figures
-pytest tests/ -v                            # 12 correctness tests
+uv sync --extra transformer
+uv run --no-sync python -m mini_gpt.train          # about 7 min on 4 CPU threads
+uv run --no-sync python -m mini_gpt.bench          # native bf16 column
+ONEDNN_MAX_CPU_ISA=AVX512_CORE uv run --no-sync python -m mini_gpt.bench \
+  --out projects/03-pytorch-from-scratch/results/bench_bf16_emulated.json
+uv run --no-sync python -m mini_gpt.decode_bench   # KV cache sweep
+uv run --no-sync python -m mini_gpt.figures
+uv run --no-sync pytest tests/test_transformer.py
 ```
 
 The corpus downloads tiny-shakespeare on first run and falls back to a deterministic
 synthetic grammar if there is no network, so a fresh clone and CI both work offline.
-Everything here runs on CPU. On a GPU, raise `--n-layer`, `--n-embd` and `--batch-size`
-until the bf16 row starts winning.
-
----
-
-## What I'd do next
-
-- **Rerun the table on an A100.** The interesting question is not whether bf16 helps — it
-  is the crossover point in model size where it starts to.
-- **A Triton kernel.** Fused layer norm, benchmarked against the native op across
-  sequence lengths, reporting the regime where native wins.
-- **RoPE instead of learned positional embeddings**, with the effect on held-out loss
-  reported honestly including if it is nil at this scale, which it may well be.
-- **Stop the run where the gap curve turns.** Around step 500–600 by the look of it.
-  Worth confirming with a longer run before believing the eyeball.
+Everything here runs on CPU. Timings depend on the machine; the training curve reproduced to
+four decimals on a second machine and PyTorch version.

@@ -1,0 +1,5 @@
+quantity,wrong,right
+"shuffled Sharpe, annualised as if returns did not overlap",19.75481679035274,4.032435091544162
+"purged CI width, iid bootstrap",0.5218374630278771,1.65964388179124
+"lookahead feature correlation, signal not standardised",0.009928807593991786,0.1552303695772455
+"lookahead Sharpe, signal not standardised",0.1189730346662275,1.380131824855174

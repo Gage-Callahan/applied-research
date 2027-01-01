@@ -1,5 +1,5 @@
 {
-  "task_file": "data/tasks.jsonl",
+  "task_file": "tasks.jsonl",
   "task_file_sha256_16": "776f5d9faae8e0ae",
   "split": "heldout",
   "n_items": 120,

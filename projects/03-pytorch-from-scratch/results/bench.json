@@ -1,8 +1,13 @@
 {
   "device": "cpu",
-  "hardware": "x86_64",
-  "torch": "2.14.0",
-  "threads": 2,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cpu_bf16_support": [
+    "amx_bf16",
+    "avx512_bf16"
+  ],
+  "onednn_max_cpu_isa": "default",
+  "torch": "2.16.0+cpu",
+  "threads": 4,
   "corpus": "tinyshakespeare",
   "model_params": {
     "vocab_size": 65,
@@ -17,47 +22,47 @@
   "results": [
     {
       "label": "baseline: manual attention, fp32",
-      "tokens_per_sec": 6565,
-      "step_ms_p50": 156.0,
-      "step_ms_p95": 179.39999999999998,
-      "peak_memory_mb": NaN,
-      "loss_at_end": NaN,
+      "tokens_per_sec": 10469.122878638944,
+      "step_ms_p50": 97.8114414999709,
+      "step_ms_p95": 108.38897999997243,
+      "peak_memory_mb": null,
+      "loss_at_end": 2.898972272872925,
       "note": ""
     },
     {
       "label": "scaled_dot_product_attention",
-      "tokens_per_sec": 7014,
-      "step_ms_p50": 146.0,
-      "step_ms_p95": 167.89999999999998,
-      "peak_memory_mb": NaN,
-      "loss_at_end": NaN,
+      "tokens_per_sec": 11460.647876134508,
+      "step_ms_p50": 89.34922449998339,
+      "step_ms_p95": 94.57565000002432,
+      "peak_memory_mb": null,
+      "loss_at_end": 2.8989720344543457,
       "note": ""
     },
     {
       "label": "SDPA + bf16 autocast",
-      "tokens_per_sec": 2200,
-      "step_ms_p50": 465.4,
-      "step_ms_p95": 535.2099999999999,
-      "peak_memory_mb": NaN,
-      "loss_at_end": NaN,
+      "tokens_per_sec": 16304.182418454873,
+      "step_ms_p50": 62.805970499994146,
+      "step_ms_p95": 65.5609950000553,
+      "peak_memory_mb": null,
+      "loss_at_end": 2.8994598388671875,
       "note": ""
     },
     {
       "label": "SDPA + bf16 + fused AdamW",
-      "tokens_per_sec": 2284,
-      "step_ms_p50": 448.4,
-      "step_ms_p95": 515.66,
-      "peak_memory_mb": NaN,
-      "loss_at_end": NaN,
-      "note": "fused AdamW unavailable on CPU"
+      "tokens_per_sec": 15958.145897509019,
+      "step_ms_p50": 64.16785550004533,
+      "step_ms_p95": 65.96405499999491,
+      "peak_memory_mb": null,
+      "loss_at_end": 2.8994688987731934,
+      "note": ""
     },
     {
       "label": "SDPA + bf16 + torch.compile",
-      "tokens_per_sec": 2311,
-      "step_ms_p50": 443.0,
-      "step_ms_p95": 509.45,
-      "peak_memory_mb": NaN,
-      "loss_at_end": NaN,
+      "tokens_per_sec": 16891.204076181417,
+      "step_ms_p50": 60.623268500080485,
+      "step_ms_p95": 61.80163299995911,
+      "peak_memory_mb": null,
+      "loss_at_end": 2.8998608589172363,
       "note": ""
     }
   ]

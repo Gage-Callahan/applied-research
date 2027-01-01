@@ -41,7 +41,7 @@ actually gets made.
 
 ---
 
-## Four commitments, each with a scar behind it
+## Four commitments
 
 **The eval set is frozen and hashed.** Every run records a SHA-256 digest of the task
 file. Change the set and the digest changes, so results from either side of the change
@@ -56,9 +56,9 @@ the capability doesn't. A harness that merely asserts it is clean is not the sam
 that checks.
 
 **Confidence intervals on everything.** `mock-baseline` at 0.225 and `mock-large` at
-0.300 have intervals that barely separate on 120 items. On 40 items they would overlap
-completely. Shipping a change on a 3-point gap measured over 80 examples is how a
-regression gets promoted as an improvement.
+0.300 have overlapping intervals on 120 items, [0.15, 0.30] and [0.22, 0.38], even though the
+second mock is configured to be more accurate. A gap that size on a set this small does not
+settle which is better.
 
 **Failures are categorised, not counted.** An aggregate of 0.73 could be a model slightly
 wrong everywhere, or one that is perfect on 90% of items and emits unparseable output on
@@ -89,29 +89,28 @@ and argue with them, not scattered through the comparison code.
 
 ---
 
-## A bug this repo keeps on purpose
+## A scoring bug, now a test
 
 The first version scored an omitted key as `missing_field` even when the ground truth was
-`null`. Since a fifth of the generated listings genuinely lack a field, `missing_field`
-became the dominant failure mode for every model and buried the real differences.
+`null`, which penalised correct behaviour on the fifth of listings that genuinely lack a
+field. The fix is in `score_item`, and `test_omitting_a_genuinely_absent_field_is_correct`
+holds it in place.
 
-The fix is in `score_item` with a comment explaining it. It is left visible rather than
-quietly corrected, because that class of bug — a scoring rule that systematically
-penalises correct behaviour — is exactly what an evaluation harness exists to make
-findable, and it is worth showing the harness catching one.
+`missing_field` is still the largest failure category above. That is the mock's own setting:
+it drops each of six fields 8% of the time, so about 39% of items lose at least one.
 
 ---
 
 ## Running it
 
 ```bash
-pip install -r requirements.txt
-python -m src.make_tasks --n 150          # regenerate the eval set
-python -m src.harness --split heldout     # run all providers
-pytest tests/ -v
+uv run python -m agent_eval.make_tasks    # regenerate the evaluation set
+uv run python -m agent_eval.harness       # run the mock providers
+uv run pytest tests/test_scoring.py
 ```
 
-Real providers, all with usable free tiers: Groq, Google AI Studio, or a local model
+`OpenAICompatibleProvider` is not covered by tests, and no results from a real model are
+included. It is written for OpenAI-style endpoints: Groq, Google AI Studio, or a local model
 through Ollama's OpenAI-compatible endpoint. `OpenAICompatibleProvider` handles all
 three — point `base_url` at the right host and set the key env var.
 
