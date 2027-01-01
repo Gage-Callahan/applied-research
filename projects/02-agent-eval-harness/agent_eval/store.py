@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS calls (
     completion_tokens INTEGER NOT NULL,
     cost_usd          REAL NOT NULL,
     latency_ms        REAL NOT NULL,
+    request_ms        REAL,
     retries           INTEGER NOT NULL,
     stop_reason       TEXT,
     refused           INTEGER NOT NULL,
@@ -81,10 +82,10 @@ class Store:
         """Written as each call returns, so a crash loses at most one paid call."""
         with self.db:
             self.db.execute(
-                "INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO calls VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     run_id, item_id, c.model_version, c.prompt_tokens, c.completion_tokens,
-                    cost, c.latency_ms, c.retries, c.stop_reason, int(c.refused),
+                    cost, c.latency_ms, c.request_ms, c.retries, c.stop_reason, int(c.refused),
                     int(c.truncated), c.error, c.request_id, c.text,
                 ),
             )

@@ -34,7 +34,7 @@ class Completion:
     """One call, with everything needed to audit it later."""
 
     text: str
-    latency_ms: float  # wall clock, including any retries
+    latency_ms: float  # wall clock, including retries and the waits between them
     prompt_tokens: int
     completion_tokens: int  # as billed: includes hidden reasoning where a model does any
     error: str | None = None
@@ -44,6 +44,7 @@ class Completion:
     refused: bool = False
     truncated: bool = False
     request_id: str | None = None
+    request_ms: float | None = None  # the successful request alone, where it can be separated
 
 
 @dataclass(frozen=True)
@@ -255,7 +256,7 @@ class OpenAICompatibleProvider(Provider):
     api_key_env: str = "OPENAI_API_KEY"
     max_tokens_field: str = "max_tokens"
     body: dict[str, Any] = dc_field(default_factory=dict)
-    max_retries: int = 4
+    max_retries: int = 8
     sleep: Callable[[float], None] = time.sleep
 
     def __post_init__(self) -> None:
@@ -291,12 +292,15 @@ class OpenAICompatibleProvider(Provider):
         retries = 0
         while True:
             wait = float(2**retries)
+            sent = time.perf_counter()
             try:
                 data, request_id = self._post(payload)
                 break
             except urllib.error.HTTPError as exc:
-                if exc.code not in _TRANSIENT:
-                    detail = exc.read().decode(errors="replace")[:300]
+                detail = exc.read().decode(errors="replace")[:400]
+                # OpenAI reports an empty account as 429, the same status as a rate limit.
+                # Retrying cannot help, and scoring it would publish an unpaid bill as 0%.
+                if exc.code not in _TRANSIENT or "insufficient_quota" in detail:
                     raise ConfigurationError(f"{self.model}: HTTP {exc.code} {detail}") from exc
                 error = f"HTTP {exc.code}"
                 after = exc.headers.get("retry-after", "")
@@ -309,13 +313,14 @@ class OpenAICompatibleProvider(Provider):
             self.sleep(wait)
             retries += 1
 
-        latency = (time.perf_counter() - start) * 1000
+        done = time.perf_counter()
         choice, usage = data["choices"][0], data["usage"]
         reason = choice.get("finish_reason")
         refused = bool(choice["message"].get("refusal")) or reason == "content_filter"
         return Completion(
             text=choice["message"].get("content") or "",
-            latency_ms=latency,
+            latency_ms=(done - start) * 1000,
+            request_ms=(done - sent) * 1000,
             prompt_tokens=int(usage["prompt_tokens"]),
             completion_tokens=int(usage["completion_tokens"]),
             error="refusal" if refused else None,

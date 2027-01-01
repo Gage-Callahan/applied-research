@@ -22,6 +22,7 @@ import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 
 
@@ -100,7 +101,29 @@ def normalise(value: object) -> str:
 NULLISH = {"", "none", "null", "n/a", "na", "unknown", "not specified", "-"}
 
 
-def score_item(item_id: str, raw_output: str, truth: dict, error: str | None = None) -> ItemScore:
+def equivalent(got: str, want: str) -> bool:
+    """The two differences the adjusted score forgives, and no others.
+
+    Fixed after the 30-item development run and before the held-out run:
+
+    * the same number written differently: 227.5 and 227.50
+    * a full stop at the end: "Harrow & Co." and "Harrow & Co"
+    """
+    if got.rstrip(".") == want.rstrip("."):
+        return True
+    try:
+        return Decimal(got) == Decimal(want)
+    except InvalidOperation:
+        return False
+
+
+def score_item(
+    item_id: str, raw_output: str, truth: dict, error: str | None = None, *, adjusted: bool = False
+) -> ItemScore:
+    """Score one answer. `adjusted` also accepts the differences listed in `equivalent`.
+
+    The strict score is the headline. The adjusted one is reported beside it, never instead.
+    """
     if error:
         return _all_fields(item_id, truth, Failure.PROVIDER_ERROR)
 
@@ -108,7 +131,7 @@ def score_item(item_id: str, raw_output: str, truth: dict, error: str | None = N
     if parsed is None:
         return _all_fields(item_id, truth, Failure.UNPARSEABLE)
 
-    fields = {key: _score_field(key, expected, parsed) for key, expected in truth.items()}
+    fields = {key: _score_field(key, expected, parsed, adjusted) for key, expected in truth.items()}
     failures: list[Failure] = [f for f in fields.values() if f is not Failure.NONE]
     accuracy = (len(truth) - len(failures)) / len(truth) if truth else 0.0
 
@@ -125,7 +148,7 @@ def _all_fields(item_id: str, truth: dict, failure: Failure) -> ItemScore:
     return ItemScore(item_id, False, 0.0, [failure], None, dict.fromkeys(truth, failure))
 
 
-def _score_field(key: str, expected: object, parsed: dict) -> Failure:
+def _score_field(key: str, expected: object, parsed: dict, adjusted: bool) -> Failure:
     # An absent field is correctly represented either by omitting the key or by a
     # null-ish value. Treating omission as an error here was a real bug in the first
     # version of this file: it penalised correct behaviour.
@@ -136,7 +159,7 @@ def _score_field(key: str, expected: object, parsed: dict) -> Failure:
     got, want = normalise(parsed[key]), normalise(expected)
     if expected_absent:
         return Failure.NONE if got in NULLISH else Failure.HALLUCINATED_VALUE
-    if got == want:
+    if got == want or (adjusted and equivalent(got, want)):
         return Failure.NONE
     if got in NULLISH:
         return Failure.MISSING_FIELD

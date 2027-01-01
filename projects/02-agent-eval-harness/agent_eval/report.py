@@ -25,7 +25,7 @@ SCORING_NOTE = (
 )
 
 
-def rescore(store: Store, run_id: str) -> list[ItemScore]:
+def rescore(store: Store, run_id: str, *, adjusted: bool = False) -> list[ItemScore]:
     """Score a stored run, after checking it belongs to the current evaluation set."""
     run = store.run(run_id)
     if run["eval_set_sha256"] != digest():
@@ -34,7 +34,12 @@ def rescore(store: Store, run_id: str) -> list[ItemScore]:
     calls = store.calls(run_id)
     if {c["item_id"] for c in calls} != set(truth):
         raise ValueError(f"run {run_id} does not cover the split exactly once")
-    return [score_item(c["item_id"], c["output"], truth[c["item_id"]], c["error"]) for c in calls]
+    return [
+        score_item(
+            c["item_id"], c["output"], truth[c["item_id"]], c["error"], adjusted=adjusted
+        )
+        for c in calls
+    ]
 
 
 def _rate(values: list[float]) -> dict[str, Any]:
@@ -44,6 +49,8 @@ def _rate(values: list[float]) -> dict[str, Any]:
 def summarise(store: Store, run_id: str, scores: list[ItemScore]) -> dict[str, Any]:
     run, calls = store.run(run_id), store.calls(run_id)
     latency = [c["latency_ms"] for c in calls]
+    request = [c["request_ms"] for c in calls if c["request_ms"] is not None]
+    adjusted = rescore(store, run_id, adjusted=True)
     outcomes = Counter(f for s in scores for f in s.fields.values())
     primary = Counter(s.primary_failure for s in scores)
     return {
@@ -56,6 +63,7 @@ def summarise(store: Store, run_id: str, scores: list[ItemScore]) -> dict[str, A
         "n_items": len(calls),
         "exact_match": _rate([float(s.exact_match) for s in scores]),
         "field_accuracy": _rate([s.field_accuracy for s in scores]),
+        "exact_match_adjusted": _rate([float(s.exact_match) for s in adjusted]),
         "accuracy_by_field": {
             name: _rate([float(s.fields[name] is Failure.NONE) for s in scores])
             for name in scores[0].fields
@@ -75,6 +83,9 @@ def summarise(store: Store, run_id: str, scores: list[ItemScore]) -> dict[str, A
         "latency_ms": {
             "p50": float(np.percentile(latency, 50)), "p95": float(np.percentile(latency, 95))
         },
+        "request_ms": {
+            "p50": float(np.percentile(request, 50)), "p95": float(np.percentile(request, 95))
+        } if request else None,
     }
 
 
@@ -131,10 +142,21 @@ def to_markdown(results: dict[str, Any]) -> str:
         "", SCORING_NOTE, "",
         *table("", [
             row("Model version reported by API", [", ".join(m["model_versions"]) for m in models]),
-            row("All fields correct", [_pct(m["exact_match"], m["n_items"]) for m in models]),
-            row("Field accuracy", [_pct(m["field_accuracy"], m["n_items"]) for m in models]),
+            row("All fields correct, strict", [
+                _pct(m["exact_match"], m["n_items"]) for m in models
+            ]),
+            row("All fields correct, adjusted", [
+                _pct(m["exact_match_adjusted"], m["n_items"]) for m in models
+            ]),
+            row("Field accuracy, strict", [
+                _pct(m["field_accuracy"], m["n_items"]) for m in models
+            ]),
             row("Cost", [f"${m['cost_usd']:.4f}" for m in models]),
-            row("Latency p50 / p95", [
+            row("Request time p50 / p95", [
+                f"{m['request_ms']['p50']:,.0f} / {m['request_ms']['p95']:,.0f} ms"
+                if m["request_ms"] else "not separated" for m in models
+            ]),
+            row("With retries and waits p50 / p95", [
                 f"{m['latency_ms']['p50']:,.0f} / {m['latency_ms']['p95']:,.0f} ms" for m in models
             ]),
             row("Tokens in / out", [
@@ -144,6 +166,8 @@ def to_markdown(results: dict[str, Any]) -> str:
                 f"{m['refusals']} / {m['truncations']} / {m['retries']}" for m in models
             ]),
         ]),
+        "Adjusted also accepts the same number written differently (227.5 for 227.50) and a "
+        "full stop at the end. Everything below is strict.", "",
         "**Accuracy by field**", "",
         *table("Field", [
             row(f"`{f}`", [_pct(m["accuracy_by_field"][f], m["n_items"]) for m in models])
@@ -155,7 +179,10 @@ def to_markdown(results: dict[str, Any]) -> str:
             for c in models[0]["failures_by_field"]
         ]),
     ]
-    for c in results["comparisons"]:
+    for c, scoring in [
+        *((c, "strict") for c in results["comparisons"]),
+        *((c, "adjusted") for c in results["comparisons_adjusted"]),
+    ]:
         d = c["exact_match_difference"]
         low, high = d["ci95"]
         verdict = (
@@ -163,7 +190,7 @@ def to_markdown(results: dict[str, Any]) -> str:
             if low <= 0 <= high else "The interval excludes zero."
         )
         lines += [
-            f"**{c['candidate']} minus {c['baseline']}**, all fields correct: "
+            f"**{c['candidate']} minus {c['baseline']}**, all fields correct, {scoring}: "
             f"{100 * d['mean']:+.1f} points, 95% CI [{100 * low:+.1f}, {100 * high:+.1f}] "
             f"(paired bootstrap). {verdict} Only {c['baseline']} was right on "
             f"{c['only_baseline_correct']} items; only {c['candidate']} on "
@@ -189,6 +216,13 @@ def build(store: Store, run_ids: list[str]) -> dict[str, Any]:
         "models": models,
         "comparisons": [
             compare(runs[a]["model"], scored[a], runs[b]["model"], scored[b])
+            for a, b in combinations(run_ids, 2)
+        ],
+        "comparisons_adjusted": [
+            compare(
+                runs[a]["model"], rescore(store, a, adjusted=True),
+                runs[b]["model"], rescore(store, b, adjusted=True),
+            )
             for a, b in combinations(run_ids, 2)
         ],
         "total_cost_usd": sum(m["cost_usd"] for m in models),

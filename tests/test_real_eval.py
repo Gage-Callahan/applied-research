@@ -142,6 +142,21 @@ def test_taxonomy_assignment(change, field, expected):
     assert {k for k, v in score.fields.items() if v is not Failure.NONE} == {field}
 
 
+@pytest.mark.parametrize(
+    ("got", "forgiven"),
+    [
+        ({"price_usd": "40.5"}, True), ({"brand": "Kestrel."}, True),
+        ({"price_usd": "40.51"}, False), ({"price_usd": "4.05"}, False),
+        ({"price_usd": "USD 40.50"}, False), ({"material": "wool"}, False),
+        ({"brand": None}, False), ({"size": "L"}, False),
+    ],
+)
+def test_adjusted_scoring_forgives_two_things_and_strict_forgives_neither(got, forgiven):
+    output = json.dumps({**TRUTH, **got})
+    assert not score_item("a", output, TRUTH).exact_match
+    assert score_item("a", output, TRUTH, adjusted=True).exact_match is forgiven
+
+
 def test_whole_item_failures_mark_every_field():
     for score, expected in [
         (score_item("a", "no json here", TRUTH), Failure.UNPARSEABLE),
@@ -183,6 +198,7 @@ def test_sqlite_round_trip(tmp_path):
     assert row == {
         "run_id": run_id, "item_id": "item-0001", "model_version": "m-1", "prompt_tokens": 300,
         "completion_tokens": 80, "cost_usd": pytest.approx(0.0011), "latency_ms": 12.5,
+        "request_ms": None,
         "retries": 2, "stop_reason": "refusal", "refused": 1, "truncated": 0,
         "error": "refusal", "request_id": "req_1", "output": "{}",
     }
@@ -381,6 +397,22 @@ def test_compatible_provider_retries_then_records(compatible):
     c = make(429, _chat("{}")).complete("x")
     assert (c.text, c.retries, c.model_version) == ("{}", 1, "m-2026")
     assert waits == [3.0]
+    assert c.request_ms is not None and c.request_ms <= c.latency_ms
+
+
+def test_an_empty_account_is_a_setup_error_not_a_rate_limit(compatible, monkeypatch):
+    """OpenAI sends both as HTTP 429. Found on the first real request."""
+    make, waits = compatible
+    provider = make(429)
+
+    def post(payload: dict) -> tuple[dict, str | None]:
+        body = BytesIO(b'{"error": {"type": "insufficient_quota"}}')
+        raise urllib.error.HTTPError("u", 429, "no", Message(), body)
+
+    monkeypatch.setattr(provider, "_post", post)
+    with pytest.raises(ConfigurationError, match="insufficient_quota"):
+        provider.complete("x")
+    assert waits == []
 
 
 def test_compatible_provider_flags_and_failures(compatible):
@@ -397,12 +429,12 @@ def test_compatible_provider_flags_and_failures(compatible):
 
 
 @pytest.mark.live
-@pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="no ANTHROPIC_API_KEY")
+@pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="no OPENAI_API_KEY")
 def test_one_live_call_on_a_dev_item():
     """Uses a dev item, so running the tests never touches the held-out set. Costs well under 1c."""
     item = load_tasks(split="dev")[1]
-    c = make_provider("claude-haiku-5-5").complete(build_prompt(item))
+    c = make_provider("gpt-6-luna").complete(build_prompt(item))
     assert c.error is None
     assert c.prompt_tokens > 0 and c.completion_tokens > 0
-    assert c.model_version and c.model_version.startswith("claude-haiku-5-5")
+    assert c.model_version and c.model_version.startswith("gpt-6-luna")
     assert score_item(item["id"], c.text, item["truth"]).parsed is not None
