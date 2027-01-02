@@ -4,6 +4,9 @@
   "vocab_size": 65,
   "params": 3164672,
   "uniform_loss_floor": 4.174387269895637,
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "threads": 4,
+  "torch": "2.16.0+cu132",
   "config": {
     "steps": 1200,
     "batch_size": 16,
@@ -15,85 +18,85 @@
     "eval_interval": 100,
     "attn": "sdpa"
   },
-  "elapsed_sec": 498.0,
+  "elapsed_sec": 409.09837127599997,
   "history": [
     {
       "step": 0,
-      "train_loss": 4.1828,
-      "val_loss": 4.1756,
-      "lr": 3e-06
+      "train_loss": 4.182755470275879,
+      "val_loss": 4.175579071044922,
+      "lr": 2.9999999999999997e-06
     },
     {
       "step": 100,
-      "train_loss": 2.5533,
-      "val_loss": 2.5867,
-      "lr": 0.0003
+      "train_loss": 2.5533347129821777,
+      "val_loss": 2.5866856575012207,
+      "lr": 0.0002999999999999999
     },
     {
       "step": 200,
-      "train_loss": 2.4521,
-      "val_loss": 2.4805,
-      "lr": 0.000295
+      "train_loss": 2.4520680904388428,
+      "val_loss": 2.480469226837158,
+      "lr": 0.00029453155143795715
     },
     {
       "step": 300,
-      "train_loss": 2.3987,
-      "val_loss": 2.4306,
-      "lr": 0.000279
+      "train_loss": 2.3987464904785156,
+      "val_loss": 2.4305615425109863,
+      "lr": 0.00027856922693220946
     },
     {
       "step": 400,
-      "train_loss": 2.3225,
-      "val_loss": 2.3535,
-      "lr": 0.000253
+      "train_loss": 2.3225302696228027,
+      "val_loss": 2.3534562587738037,
+      "lr": 0.0002534061990826134
     },
     {
       "step": 500,
-      "train_loss": 2.2524,
-      "val_loss": 2.2772,
-      "lr": 0.000221
+      "train_loss": 2.2523791790008545,
+      "val_loss": 2.2772023677825928,
+      "lr": 0.00022108102675525465
     },
     {
       "step": 600,
-      "train_loss": 2.2024,
-      "val_loss": 2.244,
-      "lr": 0.000184
+      "train_loss": 2.202363967895508,
+      "val_loss": 2.243995189666748,
+      "lr": 0.0001842125031668935
     },
     {
       "step": 700,
-      "train_loss": 2.151,
-      "val_loss": 2.1961,
-      "lr": 0.000146
+      "train_loss": 2.150954484939575,
+      "val_loss": 2.1961398124694824,
+      "lr": 0.00014578749683310648
     },
     {
       "step": 800,
-      "train_loss": 2.1012,
-      "val_loss": 2.1606,
-      "lr": 0.000109
+      "train_loss": 2.1012136936187744,
+      "val_loss": 2.1606223583221436,
+      "lr": 0.00010891897324474532
     },
     {
       "step": 900,
-      "train_loss": 2.0701,
-      "val_loss": 2.1315,
-      "lr": 7.66e-05
+      "train_loss": 2.070122480392456,
+      "val_loss": 2.13150691986084,
+      "lr": 7.659380091738652e-05
     },
     {
       "step": 1000,
-      "train_loss": 2.0423,
-      "val_loss": 2.1095,
-      "lr": 5.14e-05
+      "train_loss": 2.0423223972320557,
+      "val_loss": 2.109525203704834,
+      "lr": 5.1430773067790515e-05
     },
     {
       "step": 1100,
-      "train_loss": 2.0251,
-      "val_loss": 2.0925,
-      "lr": 3.55e-05
+      "train_loss": 2.0251266956329346,
+      "val_loss": 2.0925211906433105,
+      "lr": 3.546844856204286e-05
     },
     {
       "step": 1200,
-      "train_loss": 2.015,
-      "val_loss": 2.0903,
-      "lr": 3e-05
+      "train_loss": 2.0149903297424316,
+      "val_loss": 2.0903429985046387,
+      "lr": 2.9999999999999997e-05
     }
   ],
   "sample": "s lant cors?\n\nDUPIONT:\nAnd a shis woist, shis tho buthou sthin of tit youere,\nThit so Menuredikes of youn thy she die him youn t"

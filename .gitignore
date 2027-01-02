@@ -3,7 +3,13 @@ __pycache__/
 .venv/
 venv/
 .env
+.env.*
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 .DS_Store
 *.egg-info/

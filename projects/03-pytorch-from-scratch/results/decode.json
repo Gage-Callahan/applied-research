@@ -1,6 +1,8 @@
 {
   "device": "cpu",
-  "torch": "2.14.0",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "threads": 4,
+  "torch": "2.16.0+cpu",
   "new_tokens": 64,
   "model": {
     "n_layer": 4,
@@ -9,35 +11,35 @@
   "rows": [
     {
       "prefix_len": 16,
-      "no_cache_sec": 0.3,
-      "cached_sec": 0.1,
-      "speedup": 2.9999999999999996,
-      "no_cache_ms_per_token": 4.6875,
-      "cached_ms_per_token": 1.5625
+      "no_cache_sec": 0.20014411600004678,
+      "cached_sec": 0.05681598199998916,
+      "speedup": 3.522672828220851,
+      "no_cache_ms_per_token": 3.127251812500731,
+      "cached_ms_per_token": 0.8877497187498307
     },
     {
       "prefix_len": 64,
-      "no_cache_sec": 0.38,
-      "cached_sec": 0.11,
-      "speedup": 3.4545454545454546,
-      "no_cache_ms_per_token": 5.9375,
-      "cached_ms_per_token": 1.71875
+      "no_cache_sec": 0.2836205339999651,
+      "cached_sec": 0.06070290299999215,
+      "speedup": 4.672272988328117,
+      "no_cache_ms_per_token": 4.431570843749455,
+      "cached_ms_per_token": 0.9484828593748773
     },
     {
       "prefix_len": 128,
-      "no_cache_sec": 0.63,
-      "cached_sec": 0.11,
-      "speedup": 5.7272727272727275,
-      "no_cache_ms_per_token": 9.84375,
-      "cached_ms_per_token": 1.71875
+      "no_cache_sec": 0.4227690520000351,
+      "cached_sec": 0.06809659300006388,
+      "speedup": 6.208373038569471,
+      "no_cache_ms_per_token": 6.605766437500549,
+      "cached_ms_per_token": 1.064009265625998
     },
     {
       "prefix_len": 256,
-      "no_cache_sec": 1.05,
-      "cached_sec": 0.14,
-      "speedup": 7.5,
-      "no_cache_ms_per_token": 16.40625,
-      "cached_ms_per_token": 2.1875
+      "no_cache_sec": 0.6996181560000423,
+      "cached_sec": 0.07399043400005212,
+      "speedup": 9.455521723248028,
+      "no_cache_ms_per_token": 10.93153368750066,
+      "cached_ms_per_token": 1.1561005312508144
     }
   ]
 }

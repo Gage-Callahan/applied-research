@@ -1,0 +1,85 @@
+[project]
+name = "applied-research"
+version = "0.1.0"
+description = "How much a validation protocol can report when the true edge is zero."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Gage Callahan" }]
+dependencies = [
+    "joblib==1.6.0",
+    "matplotlib==3.11.2",
+    "numpy==2.6.0",
+    "pandas==3.1.2",
+    "scikit-learn==1.10.0",
+    "threadpoolctl==3.8.0",
+]
+
+[project.optional-dependencies]
+# Only project 03 needs torch.
+transformer = ["torch==2.16.0"]
+# Calling Claude models in project 02. OpenAI-style endpoints need nothing extra.
+real = ["anthropic==2.25.0"]
+
+[dependency-groups]
+dev = ["mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+# CPU wheels. The PyPI build pulls in several GB of CUDA libraries.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = [
+    "projects/01-leakage-audit/leakage_audit",
+    "projects/02-agent-eval-harness/agent_eval",
+    "projects/03-pytorch-from-scratch/mini_gpt",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+xfail_strict = true
+markers = ["live: calls a paid API; skipped unless OPENAI_API_KEY is set"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "RUF"]
+# Prose in comments and docstrings uses real typography.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+files = ["projects", "tests"]
+explicit_package_bases = true
+mypy_path = [
+    "projects/01-leakage-audit",
+    "projects/02-agent-eval-harness",
+    "projects/03-pytorch-from-scratch",
+]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# The package behind the headline result is fully annotated. The others are checked inside
+# unannotated functions but not required to annotate every signature.
+module = "leakage_audit.*"
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+# These ship no type information.
+module = ["sklearn.*", "joblib.*", "pandas.*", "threadpoolctl.*"]
+ignore_missing_imports = true

@@ -1,0 +1,355 @@
+{
+  "eval_set_sha256": "776f5d9faae8e0ae6ed6154ccaf2edbe6140f58305f33f222c271fa957afa65e",
+  "split": "dev",
+  "n_items": 30,
+  "scoring": {
+    "deterministic": true,
+    "llm_judge": null,
+    "note": "Every accuracy and failure figure is computed by string comparison with the answer key. No model grades another model."
+  },
+  "models": [
+    {
+      "run_id": "ec6e9a1e8f9a",
+      "started_at": "2027-01-01T23:45:39+00:00",
+      "model": "gpt-6-luna",
+      "model_versions": [
+        "gpt-6-luna"
+      ],
+      "settings": {
+        "base_url": "https://api.openai.com/v1",
+        "max_retries": 4,
+        "reasoning_effort": "low"
+      },
+      "price_source": "OpenAI list price, checked 2027-01-01",
+      "n_items": 30,
+      "exact_match": {
+        "mean": 0.7333333333333333,
+        "ci95": [
+          0.5666666666666667,
+          0.8666666666666667
+        ]
+      },
+      "field_accuracy": {
+        "mean": 0.95,
+        "ci95": [
+          0.9166666666666665,
+          0.9777777777777779
+        ]
+      },
+      "exact_match_adjusted": {
+        "mean": 0.8,
+        "ci95": [
+          0.6333333333333333,
+          0.9333333333333333
+        ]
+      },
+      "accuracy_by_field": {
+        "brand": {
+          "mean": 0.8666666666666667,
+          "ci95": [
+            0.7333333333333333,
+            0.9666666666666667
+          ]
+        },
+        "product_type": {
+          "mean": 0.9,
+          "ci95": [
+            0.7666666666666667,
+            1.0
+          ]
+        },
+        "color": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "size": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "material": {
+          "mean": 0.9666666666666667,
+          "ci95": [
+            0.9,
+            1.0
+          ]
+        },
+        "price_usd": {
+          "mean": 0.9666666666666667,
+          "ci95": [
+            0.9,
+            1.0
+          ]
+        }
+      },
+      "wrong_by_product": {
+        "wool sweater": {
+          "items": 2,
+          "wrong": 2
+        },
+        "duffel bag": {
+          "items": 2,
+          "wrong": 1
+        },
+        "sun hoodie": {
+          "items": 4,
+          "wrong": 2
+        },
+        "fleece vest": {
+          "items": 4,
+          "wrong": 1
+        },
+        "hiking boot": {
+          "items": 4,
+          "wrong": 1
+        },
+        "running shoe": {
+          "items": 4,
+          "wrong": 1
+        },
+        "camp chair": {
+          "items": 3,
+          "wrong": 0
+        },
+        "rain jacket": {
+          "items": 2,
+          "wrong": 0
+        },
+        "trail pack": {
+          "items": 2,
+          "wrong": 0
+        },
+        "water bottle": {
+          "items": 3,
+          "wrong": 0
+        }
+      },
+      "failures_by_field": {
+        "unparseable_output": 0,
+        "missing_field": 3,
+        "hallucinated_value": 0,
+        "format_mismatch": 6,
+        "wrong_value": 0,
+        "provider_error": 0
+      },
+      "primary_failures_by_item": {
+        "unparseable_output": 0,
+        "missing_field": 3,
+        "hallucinated_value": 0,
+        "format_mismatch": 5,
+        "wrong_value": 0,
+        "provider_error": 0
+      },
+      "refusals": 0,
+      "truncations": 0,
+      "retries": 2,
+      "prompt_tokens": 2946,
+      "completion_tokens": 2534,
+      "cost_usd": 0.0015616,
+      "latency_ms": {
+        "p50": 1185.1877395001793,
+        "p95": 3193.8640128501206
+      },
+      "request_ms": null
+    },
+    {
+      "run_id": "7895f89eef18",
+      "started_at": "2027-01-01T23:46:24+00:00",
+      "model": "gpt-6.1-terra",
+      "model_versions": [
+        "gpt-6.1-terra"
+      ],
+      "settings": {
+        "base_url": "https://api.openai.com/v1",
+        "max_retries": 4,
+        "reasoning_effort": "low"
+      },
+      "price_source": "OpenAI list price, checked 2027-01-01",
+      "n_items": 30,
+      "exact_match": {
+        "mean": 0.9,
+        "ci95": [
+          0.7666666666666667,
+          1.0
+        ]
+      },
+      "field_accuracy": {
+        "mean": 0.9666666666666667,
+        "ci95": [
+          0.9222222222222222,
+          1.0
+        ]
+      },
+      "exact_match_adjusted": {
+        "mean": 0.9,
+        "ci95": [
+          0.7666666666666667,
+          1.0
+        ]
+      },
+      "accuracy_by_field": {
+        "brand": {
+          "mean": 0.9666666666666667,
+          "ci95": [
+            0.9,
+            1.0
+          ]
+        },
+        "product_type": {
+          "mean": 0.9,
+          "ci95": [
+            0.7666666666666667,
+            1.0
+          ]
+        },
+        "color": {
+          "mean": 0.9666666666666667,
+          "ci95": [
+            0.9,
+            1.0
+          ]
+        },
+        "size": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "material": {
+          "mean": 0.9666666666666667,
+          "ci95": [
+            0.9,
+            1.0
+          ]
+        },
+        "price_usd": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "wrong_by_product": {
+        "wool sweater": {
+          "items": 2,
+          "wrong": 2
+        },
+        "sun hoodie": {
+          "items": 4,
+          "wrong": 1
+        },
+        "camp chair": {
+          "items": 3,
+          "wrong": 0
+        },
+        "duffel bag": {
+          "items": 2,
+          "wrong": 0
+        },
+        "fleece vest": {
+          "items": 4,
+          "wrong": 0
+        },
+        "hiking boot": {
+          "items": 4,
+          "wrong": 0
+        },
+        "rain jacket": {
+          "items": 2,
+          "wrong": 0
+        },
+        "running shoe": {
+          "items": 4,
+          "wrong": 0
+        },
+        "trail pack": {
+          "items": 2,
+          "wrong": 0
+        },
+        "water bottle": {
+          "items": 3,
+          "wrong": 0
+        }
+      },
+      "failures_by_field": {
+        "unparseable_output": 0,
+        "missing_field": 1,
+        "hallucinated_value": 0,
+        "format_mismatch": 5,
+        "wrong_value": 0,
+        "provider_error": 0
+      },
+      "primary_failures_by_item": {
+        "unparseable_output": 0,
+        "missing_field": 1,
+        "hallucinated_value": 0,
+        "format_mismatch": 2,
+        "wrong_value": 0,
+        "provider_error": 0
+      },
+      "refusals": 0,
+      "truncations": 0,
+      "retries": 12,
+      "prompt_tokens": 2946,
+      "completion_tokens": 1935,
+      "cost_usd": 0.012621,
+      "latency_ms": {
+        "p50": 1655.136747500137,
+        "p95": 19973.19569729982
+      },
+      "request_ms": null
+    }
+  ],
+  "comparisons": [
+    {
+      "baseline": "gpt-6-luna",
+      "candidate": "gpt-6.1-terra",
+      "exact_match_difference": {
+        "mean": 0.16666666666666666,
+        "ci95": [
+          0.03333333333333333,
+          0.3
+        ]
+      },
+      "field_accuracy_difference": {
+        "mean": 0.01666666666666666,
+        "ci95": [
+          -0.016666666666666673,
+          0.04999999999999998
+        ]
+      },
+      "only_baseline_correct": 0,
+      "only_candidate_correct": 5
+    }
+  ],
+  "comparisons_adjusted": [
+    {
+      "baseline": "gpt-6-luna",
+      "candidate": "gpt-6.1-terra",
+      "exact_match_difference": {
+        "mean": 0.1,
+        "ci95": [
+          -0.03333333333333333,
+          0.23333333333333334
+        ]
+      },
+      "field_accuracy_difference": {
+        "mean": 0.011111111111111105,
+        "ci95": [
+          -0.02222222222222223,
+          0.03888888888888888
+        ]
+      },
+      "only_baseline_correct": 1,
+      "only_candidate_correct": 4
+    }
+  ],
+  "total_cost_usd": 0.0141826
+}
