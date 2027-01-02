@@ -68,6 +68,7 @@ def summarise(store: Store, run_id: str, scores: list[ItemScore]) -> dict[str, A
             name: _rate([float(s.fields[name] is Failure.NONE) for s in scores])
             for name in scores[0].fields
         },
+        "wrong_by_product": wrong_by_product(scores, run["split"]),
         "failures_by_field": {
             f.value: outcomes[f] for f in Failure if f is not Failure.NONE
         },
@@ -126,6 +127,15 @@ def _pct(rate: dict[str, Any], n: int) -> str:
     return text
 
 
+def wrong_by_product(scores: list[ItemScore], split: str) -> dict[str, dict[str, int]]:
+    """Items and strict failures for each true product type, most common failure first."""
+    product = {i["id"]: i["truth"]["product_type"] for i in load_tasks(split=split)}
+    items = Counter(product[s.item_id] for s in scores)
+    wrong = Counter(product[s.item_id] for s in scores if not s.exact_match)
+    order = sorted(items, key=lambda p: (-wrong[p] / items[p], p))
+    return {p: {"items": items[p], "wrong": wrong[p]} for p in order}
+
+
 def to_markdown(results: dict[str, Any]) -> str:
     models = results["models"]
     names = [m["model"] for m in models]
@@ -172,6 +182,14 @@ def to_markdown(results: dict[str, Any]) -> str:
         *table("Field", [
             row(f"`{f}`", [_pct(m["accuracy_by_field"][f], m["n_items"]) for m in models])
             for f in models[0]["accuracy_by_field"]
+        ]),
+        "**Items with any error, by product**", "",
+        *table("Product", [
+            row(p, [
+                f"{m['wrong_by_product'][p]['wrong']} of {m['wrong_by_product'][p]['items']}"
+                for m in models
+            ])
+            for p in models[0]["wrong_by_product"]
         ]),
         "**Failures, counted per field**", "",
         *table("Category", [
@@ -232,6 +250,8 @@ def build(store: Store, run_ids: list[str]) -> dict[str, Any]:
 def write_report(store: Store, run_ids: list[str], out: Path) -> str:
     results = build(store, run_ids)
     markdown = to_markdown(results)
-    (out / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
-    (out / "results.md").write_text(markdown, encoding="utf-8")
+    # Development results are kept apart so they cannot overwrite the published ones.
+    stem = "results" if results["split"] == "heldout" else f"results_{results['split']}"
+    (out / f"{stem}.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    (out / f"{stem}.md").write_text(markdown, encoding="utf-8")
     return markdown

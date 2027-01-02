@@ -42,7 +42,7 @@ Purging and embargo are implemented from the text of López de Prado, *Advances 
 
 ## Also here
 
-- [Agent evaluation harness](projects/02-agent-eval-harness/): a hashed evaluation set, a tested dev/held-out split, and failures sorted by cause. It ships with mock providers only, so it contains no model results.
+- [Agent evaluation harness](projects/02-agent-eval-harness/): a frozen, hashed evaluation set, and failures sorted by cause. Two OpenAI models tie on 120 held-out items, 84.2% and 85.0%, after the larger one led by 16.7 points on 30 development items.
 - [Transformer from primitives](projects/03-pytorch-from-scratch/): attention and a KV cache written from matrix operations and tested for equivalence, with CPU benchmarks.
 
 M.S. Applied and Computational Mathematics, Johns Hopkins (in progress). Six years building and running systematic trading systems in Python and C#.

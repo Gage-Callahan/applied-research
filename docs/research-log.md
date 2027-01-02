@@ -119,13 +119,22 @@ script had disabled it. The training run reproduced to four decimals.
 
 ## 2027-01-02 — preparing the evaluation harness for real models
 
-Added an Anthropic provider, a SQLite record of every call, paired comparison and a budget
-limit. No real run has been made yet.
+Added Anthropic and OpenAI providers, a SQLite record of every call, paired comparison and a
+budget limit.
 
 Reading the harness with a real model in mind turned up four faults that the mocks could not
 show: the answer key was in every prompt, setup errors were scored as model failures, a correct
 price given as a JSON number could be marked wrong, and the evaluation set's digest was
 recorded but never checked. All are fixed and tested. Mock output is unchanged, byte for byte.
+
+**First real run.** `gpt-6-luna` and `gpt-6.1-terra`, 30 development and 120 held-out items,
+$0.07 in all. The larger model led by 16.7 points on development, with an interval that excluded
+zero, and by 0.8 points on held-out. They tie. The development set was too small to rank them
+and its interval said otherwise.
+
+Most errors are on "wool sweater" listings whose stated material is something else. The answer
+key treats "wool" as part of the product name; the models often treat it as a material. The set
+is frozen, so it stays, but a second version should not put a material in a product name.
 
 ---
 
@@ -133,6 +142,8 @@ recorded but never checked. All are fixed and tested. Mock output is unchanged, 
 
 - 01: find out why block-bootstrap coverage stops at 88%. Shared training data between
   folds is the first suspect.
+- 02: a second evaluation set without ambiguous product names, and repeat runs to measure
+  variation between them.
 - 02: retry policy as an evaluated variable rather than an assumption; an LLM judge as a
   *second* grader scored against the deterministic one.
 - 03: rerun the optimisation table on a GPU; the interesting question is the crossover

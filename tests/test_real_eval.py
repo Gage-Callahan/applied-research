@@ -17,7 +17,7 @@ from io import BytesIO
 import numpy as np
 import pytest
 from agent_eval import report
-from agent_eval.evalset import TASKS, EvalSetChanged, digest, load_tasks, verify
+from agent_eval.evalset import PROJECT, TASKS, EvalSetChanged, digest, load_tasks, verify
 from agent_eval.evaluate import PRICES, make_provider
 from agent_eval.harness import BudgetExceeded, build_prompt, run_provider
 from agent_eval.providers import (
@@ -33,6 +33,7 @@ from agent_eval.scoring import Failure, score_item
 from agent_eval.stats import paired_difference
 from agent_eval.store import Store
 
+RESULTS = PROJECT / "results"
 FROZEN = "776f5d9faae8e0ae6ed6154ccaf2edbe6140f58305f33f222c271fa957afa65e"
 
 
@@ -268,6 +269,35 @@ def test_pairing_narrows_the_interval_when_models_fail_on_the_same_items():
     assert high - low < 0.5 * (2 * 1.96 * np.sqrt(2 * 0.25 / 200))
     with pytest.raises(ValueError, match="same items"):
         paired_difference([1.0], [1.0, 0.0])
+
+
+# --- The published results --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("split", "stem"), [("heldout", "results"), ("dev", "results_dev")])
+def test_published_results_rebuild_from_the_stored_calls(tmp_path, split, stem):
+    """Rescores every committed answer. Needs no key, so CI checks the real results too."""
+    shutil.copy(RESULTS / "runs.sqlite", tmp_path)
+    store = Store(tmp_path / "runs.sqlite")
+    markdown = report.write_report(store, store.latest_complete(split), tmp_path)
+    assert (RESULTS / f"{stem}.md").read_text(encoding="utf-8") == markdown
+    rebuilt, committed = (
+        json.loads((d / f"{stem}.json").read_text(encoding="utf-8")) for d in (tmp_path, RESULTS)
+    )
+    assert rebuilt == committed
+
+
+def test_every_run_is_published(tmp_path):
+    """A run left out of the report would be a result nobody was told about."""
+    shutil.copy(RESULTS / "runs.sqlite", tmp_path)
+    store = Store(tmp_path / "runs.sqlite")
+    n_runs = store.db.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+    assert n_runs == sum(len(store.latest_complete(s)) for s in ("heldout", "dev"))
+
+
+def test_readme_shows_the_committed_results():
+    readme = (PROJECT / "README.md").read_text(encoding="utf-8")
+    assert (RESULTS / "results.md").read_text(encoding="utf-8").strip() in readme
 
 
 # --- Anthropic, through the real SDK and a fake network --------------------------------------
